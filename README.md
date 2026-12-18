@@ -117,11 +117,10 @@ npm run format:check
 
 ## Screenshots
 
-<!-- Add screenshots of your running app in docs/screenshots/ and link them here -->
+### Manager Dashboard & Cycle View
+![Manager Dashboard](docs/screenshots/manager dashboard.jpg)
+![Manager Cycle Approvals](docs/screenshots/sent%20message.jpg)
 
-- Manager Dashboard & Cycle View
-- Member Dues & Schedule View
-- Generated PDF Receipt
 
 ## AI Development Experience (Code0)
 
