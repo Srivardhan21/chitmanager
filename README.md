@@ -2,6 +2,22 @@
 
 A production-quality MERN monorepo application for managing 20-member, 20-month rotating chit funds with strict integer-paise domain math, per-chit role isolation, transactional payouts, sequential PDF receipts, and automated payment reminders.
 
+## Features
+
+- **Authentication & Per-Chit Roles**: Phone + password login with `httpOnly` JWT cookies. Roles (`manager` / `member`) are scoped per chit, so one user can manage Chit A and participate in Chit B.
+- **Shareable Single-Use Invites**: Token-based 7-day invite links with revocation and strict 20-seat enforcement.
+- **Monthly Cycle Lifecycle**: Manager opens cycles (`open -> winner_selected -> paid_out -> closed`), generating 20 installment obligations and computing the monthly payout pot (`₹47,500` → `₹57,000`).
+- **Winner Selection & Lottery Fallback**: Members submit win requests with reasons; if none exist, the manager triggers an automated lottery among eligible non-winners.
+- **Payment Approvals & Receivables**: Members submit off-app payment references (UPI/bank/cash); managers confirm, reject with reason, record on behalf, or cover gaps (creating trackable receivables). Confirmed payments are immutable with a full `AuditLog`.
+- **Transactional Payouts & On-Demand PDF Receipts**: Confirming a payout atomically updates `liftedMonth` inside a MongoDB transaction and issues sequential `CM-XXXX` PDFKit receipts (including manager self-settlements).
+- **Automated Reminders & Reports**: Daily 9:00 AM IST `node-cron` reminder job writing to `OutboxMessage` via `MockSmsProvider`, device `sms:` deep-links, plus Monthly Summary and Defaulters reports.
+
+## Technologies Used
+
+- **Frontend**: React 19, Vite, React Router, TanStack Query, Tailwind CSS v4, Lucide Icons
+- **Backend**: Node.js, Express, Mongoose (MongoDB Atlas), Zod, bcrypt, JWT (`httpOnly` cookies), PDFKit, `node-cron`, Helmet, CORS, `express-rate-limit`
+- **Testing & Tooling**: Vitest, Supertest, `mongodb-memory-server` (`MongoMemoryReplSet`), ESLint, Prettier, npm workspaces (`/shared`, `/server`, `/client`)
+
 ## Architecture
 
 ```mermaid
@@ -98,6 +114,24 @@ npm run format:check
 3. **No online payment gateway**: Members pay via UPI/bank/cash outside the app and submit a reference number for manager confirmation.
 4. **Single `httpOnly` JWT cookie (7-day expiry)**: No refresh token rotation in v1.
 5. **Fixed chit parameters**: 20 seats, 20 months, and ₹2,500/₹3,000/₹0/₹500 rates are hardcoded in `@chitmanager/shared`.
+
+## Screenshots
+
+<!-- Add screenshots of your running app in docs/screenshots/ and link them here -->
+
+- Manager Dashboard & Cycle View
+- Member Dues & Schedule View
+- Generated PDF Receipt
+
+## AI Development Experience (Code0)
+
+Used the **Code0 VS Code Extension (`frigga.code0`)** during development for:
+
+1. **Application Understanding (`payouts.service.js`)**: Traced the `recordPayout` MongoDB transaction and verified how `liftedMonth`, `receiptCounter`, and `AuditLog` stay atomic.
+2. **Domain Unit Testing (`shared/tests/domain.test.js`)**: Audited `selectLotteryWinner` edge cases and added two Vitest tests (all-members-already-won guard and `rng === 1` upper-bound check), bringing the shared suite to 23 passing tests.
+3. **Component & Accessibility Review (`ManagerCyclePage.jsx`)**: Added explicit form labels, Enter-to-submit validation, pending-mutation button locks, mobile table overflow handling, and payout/payment loading error guards.
+
+See [AI_USAGE.md](./AI_USAGE.md) for full details on how Code0 helped, what was independently verified, and the outcomes.
 
 ## Future Goals
 

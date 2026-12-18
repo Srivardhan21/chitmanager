@@ -149,6 +149,13 @@ export function ManagerCyclePage({ chit, membership }) {
       </Layout>
     );
   }
+  if (paymentsQuery.isError) {
+    return (
+      <Layout chitId={chit.id} role={membership.role}>
+        <ErrorState message={paymentsQuery.error.message} />
+      </Layout>
+    );
+  }
 
   const { cycle, winRequests } = cycleQuery.data;
   const payments = paymentsQuery.data?.payments || [];
@@ -187,9 +194,9 @@ export function ManagerCyclePage({ chit, membership }) {
             type="button"
             disabled={closeMut.isPending}
             onClick={() => closeMut.mutate()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Close & Lock Cycle
+            {closeMut.isPending ? 'Closing...' : 'Close & Lock Cycle'}
           </button>
         )}
       </div>
@@ -214,11 +221,11 @@ export function ManagerCyclePage({ chit, membership }) {
           {canPickWinner && winRequests.length === 0 && (
             <button
               type="button"
-              disabled={lotteryMut.isPending}
+              disabled={lotteryMut.isPending || selectWinnerMut.isPending}
               onClick={() => lotteryMut.mutate()}
-              className="rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+              className="rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Run Lottery Fallback
+              {lotteryMut.isPending ? 'Running Lottery...' : 'Run Lottery Fallback'}
             </button>
           )}
         </div>
@@ -241,10 +248,13 @@ export function ManagerCyclePage({ chit, membership }) {
                   {canPickWinner && (
                     <button
                       type="button"
+                      disabled={selectWinnerMut.isPending}
                       onClick={() => selectWinnerMut.mutate(req.membership.id)}
-                      className="rounded bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="rounded bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Select Winner
+                      {selectWinnerMut.isPending && selectWinnerMut.variables === req.membership.id
+                        ? 'Selecting...'
+                        : 'Select Winner'}
                     </button>
                   )}
                 </div>
@@ -259,7 +269,7 @@ export function ManagerCyclePage({ chit, membership }) {
       </section>
 
       {/* Payout Section */}
-      {(readyForPayout || payout) && (
+      {!payoutQuery.isLoading && (readyForPayout || payout) && (
         <section className="mt-6 rounded-xl border border-indigo-200 bg-indigo-50/50 p-5">
           <h2 className="text-lg font-semibold text-slate-900">Payout</h2>
           {payout ? (
@@ -290,11 +300,15 @@ export function ManagerCyclePage({ chit, membership }) {
               className="mt-3 flex flex-wrap items-end gap-3"
             >
               <div>
-                <label className="block text-xs font-medium text-slate-700">Method</label>
+                <label htmlFor="payout-method" className="block text-xs font-medium text-slate-700">
+                  Method
+                </label>
                 <select
+                  id="payout-method"
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value)}
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  disabled={payoutMut.isPending}
+                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -304,16 +318,24 @@ export function ManagerCyclePage({ chit, membership }) {
                 </select>
               </div>
               <div className="flex-1 min-w-[200px]">
-                <label className="block text-xs font-medium text-slate-700">Reference Number</label>
+                <label
+                  htmlFor="payout-reference"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Reference Number
+                </label>
                 <input
+                  id="payout-reference"
                   type="text"
                   required
+                  minLength={2}
                   placeholder={
                     cycle.winnerMembership?.isManager ? 'SELF-SETTLE-M1' : 'NEFT / UPI Reference'
                   }
                   value={payoutRef}
                   onChange={(e) => setPayoutRef(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  disabled={payoutMut.isPending}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
               <button
@@ -330,17 +352,34 @@ export function ManagerCyclePage({ chit, membership }) {
 
       {/* Payments Table */}
       <section className="mt-6">
-        <h2 className="text-lg font-semibold text-slate-900">Installment Payments (20 Seats)</h2>
+        <h2 id="payments-heading" className="text-lg font-semibold text-slate-900">
+          Installment Payments (20 Seats)
+        </h2>
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table
+            aria-labelledby="payments-heading"
+            className="min-w-[900px] divide-y divide-slate-200 text-sm"
+          >
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Seat</th>
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Method / Ref</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th scope="col" className="px-4 py-3">
+                  Seat
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Member
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Amount
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Method / Ref
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -362,17 +401,21 @@ export function ManagerCyclePage({ chit, membership }) {
                     {(p.status === 'submitted' || p.status === 'covered') && (
                       <button
                         type="button"
+                        disabled={confirmMut.isPending}
                         onClick={() => confirmMut.mutate(p.id)}
-                        className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        Confirm
+                        {confirmMut.isPending && confirmMut.variables === p.id
+                          ? 'Confirming...'
+                          : 'Confirm'}
                       </button>
                     )}
                     {p.status === 'submitted' && (
                       <button
                         type="button"
+                        disabled={rejectMut.isPending}
                         onClick={() => setRejectingId(p.id)}
-                        className="rounded border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                        className="rounded border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Reject
                       </button>
@@ -381,22 +424,25 @@ export function ManagerCyclePage({ chit, membership }) {
                       <>
                         <button
                           type="button"
+                          disabled={recordOnBehalfMut.isPending}
                           onClick={() => setRecordingId(p.id)}
-                          className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Record
                         </button>
                         <button
                           type="button"
+                          disabled={coverMut.isPending}
                           onClick={() => coverMut.mutate(p.id)}
-                          className="rounded border border-purple-200 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+                          className="rounded border border-purple-200 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Cover Gap
                         </button>
                         <button
                           type="button"
+                          disabled={remindMut.isPending}
                           onClick={() => remindMut.mutate(p.id)}
-                          className="rounded border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
+                          className="rounded border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Remind
                         </button>
@@ -429,29 +475,43 @@ export function ManagerCyclePage({ chit, membership }) {
         {rejectingId && (
           <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
             <p className="text-sm font-semibold text-rose-900">Reject Payment</p>
-            <div className="mt-2 flex gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                rejectMut.mutate({ paymentId: rejectingId, reason: rejectReason });
+              }}
+              className="mt-2 flex flex-wrap gap-2"
+            >
+              <label htmlFor="reject-reason" className="sr-only">
+                Reason for rejection
+              </label>
               <input
+                id="reject-reason"
                 type="text"
+                required
+                minLength={3}
                 placeholder="Reason for rejection"
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                className="flex-1 rounded border border-rose-300 bg-white px-3 py-1.5 text-sm"
+                disabled={rejectMut.isPending}
+                className="min-w-[180px] flex-1 rounded border border-rose-300 bg-white px-3 py-1.5 text-sm"
               />
               <button
-                type="button"
-                onClick={() => rejectMut.mutate({ paymentId: rejectingId, reason: rejectReason })}
-                className="rounded bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white"
+                type="submit"
+                disabled={rejectMut.isPending}
+                className="rounded bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Confirm Reject
+                {rejectMut.isPending ? 'Rejecting...' : 'Confirm Reject'}
               </button>
               <button
                 type="button"
+                disabled={rejectMut.isPending}
                 onClick={() => setRejectingId('')}
                 className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs"
               >
                 Cancel
               </button>
-            </div>
+            </form>
           </div>
         )}
 
@@ -461,10 +521,25 @@ export function ManagerCyclePage({ chit, membership }) {
             <p className="text-sm font-semibold text-slate-900">
               Record Payment on Member&apos;s Behalf
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                recordOnBehalfMut.mutate({
+                  paymentId: recordingId,
+                  method: recordMethod,
+                  referenceNumber: recordRef,
+                });
+              }}
+              className="mt-2 flex flex-wrap gap-2"
+            >
+              <label htmlFor="record-method" className="sr-only">
+                Payment method
+              </label>
               <select
+                id="record-method"
                 value={recordMethod}
                 onChange={(e) => setRecordMethod(e.target.value)}
+                disabled={recordOnBehalfMut.isPending}
                 className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
               >
                 {PAYMENT_METHODS.map((m) => (
@@ -473,34 +548,36 @@ export function ManagerCyclePage({ chit, membership }) {
                   </option>
                 ))}
               </select>
+              <label htmlFor="record-reference" className="sr-only">
+                Reference or cash note
+              </label>
               <input
+                id="record-reference"
                 type="text"
+                required
+                minLength={2}
                 placeholder="Reference / Cash note"
                 value={recordRef}
                 onChange={(e) => setRecordRef(e.target.value)}
+                disabled={recordOnBehalfMut.isPending}
                 className="flex-1 min-w-[180px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
               />
               <button
-                type="button"
-                onClick={() =>
-                  recordOnBehalfMut.mutate({
-                    paymentId: recordingId,
-                    method: recordMethod,
-                    referenceNumber: recordRef,
-                  })
-                }
-                className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                type="submit"
+                disabled={recordOnBehalfMut.isPending}
+                className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Save & Confirm
+                {recordOnBehalfMut.isPending ? 'Saving...' : 'Save & Confirm'}
               </button>
               <button
                 type="button"
+                disabled={recordOnBehalfMut.isPending}
                 onClick={() => setRecordingId('')}
                 className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs"
               >
                 Cancel
               </button>
-            </div>
+            </form>
           </div>
         )}
       </section>

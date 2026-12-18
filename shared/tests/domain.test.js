@@ -230,6 +230,22 @@ describe('Winner selection & lottery rules', () => {
     );
   });
 
+  it('rejects the lottery when every member has already won', () => {
+    const allWon = buildMembers().map((member) => ({ ...member, liftedMonth: 1 }));
+
+    expect(() =>
+      selectLotteryWinner(allWon, [], () => {
+        throw new Error('rng should not run');
+      })
+    ).toThrow(/No eligible non-winning members remain/);
+  });
+
+  it('rejects an RNG value at the exclusive upper bound', () => {
+    expect(() => selectLotteryWinner(buildMembers(), [], () => 1)).toThrow(
+      /rng\(\) must return a number in \[0, 1\)/
+    );
+  });
+
   it('validates manual winner selection only when requests exist', () => {
     const members = buildMembers(null);
     expect(() => validateManualWinnerSelection(members, [], 'm3')).toThrow(/at least one/i);
