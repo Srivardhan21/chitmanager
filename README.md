@@ -118,7 +118,7 @@ npm run format:check
 ## Screenshots
 
 ### Manager Dashboard & Cycle View
-![Manager Dashboard](docs/screenshots/manager dashboard.jpg)
+![Manager Dashboard](docs/screenshots/manager%20dashboard.jpg)
 ![Manager Cycle Approvals](docs/screenshots/sent%20message.jpg)
 
 
